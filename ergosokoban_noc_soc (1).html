@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>ErgoSokoban · Centro NOC/SOC</title>
+<style>
+:root{--bg:#0a1423;--panel:#0f1d33;--line:#23406b;--ink:#d6e4ff;--mute:#7f96bd;--ok:#2ecc71;--warn:#f5b041;--bad:#ff4d4f;--accent:#4fc3f7}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{background-image:linear-gradient(rgba(79,195,247,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(79,195,247,.05) 1px,transparent 1px);background-size:24px 24px;min-height:100vh}
+header.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--line);background:rgba(10,20,35,.92)}
+header.top h1{font-size:16px;margin:0;letter-spacing:.04em}
+header.top h1 small{display:block;font-weight:400;color:var(--mute);font-size:11px;letter-spacing:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{font:inherit;color:var(--ink);background:#13294a;border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer;min-height:36px}
+button:hover{background:#1a3866}button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button.active{background:var(--accent);color:#04121f;border-color:var(--accent);font-weight:600}
+button.done::after{content:" ✓";color:var(--ok)}button.active.done::after{color:#04121f}
+.layout{display:grid;grid-template-columns:1fr;gap:14px;padding:14px 16px;max-width:1400px;margin:0 auto}
+@media(min-width:1024px){.layout{grid-template-columns:repeat(12,1fr)}.left{grid-column:span 8}.right{grid-column:span 4}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.stat{flex:1;min-width:90px;background:#0b1830;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.stat span{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+#lvlTitle{font-size:13px;color:var(--accent);margin:0 0 8px}
+.canvaswrap{width:100%;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#08111f}
+canvas#gameCanvas{display:block;width:100%;touch-action:none}
+.controls{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin-top:10px}
+.dpad{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(2,46px);gap:4px}
+.dpad button{padding:0;font-size:18px;min-height:46px}
+.dpad .u{grid-column:2;grid-row:1}.dpad .l{grid-column:1;grid-row:2}.dpad .d{grid-column:2;grid-row:2}.dpad .r{grid-column:3;grid-row:2}
+h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
+.bar{height:12px;background:#0b1830;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--bad),var(--warn),var(--ok));background-size:300px 100%;transition:width .3s}
+.pct{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.sem{display:grid;gap:6px;margin:10px 0}
+.lamp{display:flex;align-items:center;gap:10px;background:#0b1830;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:13px}
+.lamp i{width:14px;height:14px;border-radius:50%;background:var(--bad);box-shadow:0 0 8px var(--bad);flex:none}
+.lamp.ok i{background:var(--ok);box-shadow:0 0 8px var(--ok)}.lamp.warn i{background:var(--warn);box-shadow:0 0 8px var(--warn)}
+.lamp b{display:block;font-size:12px}.lamp small{color:var(--mute);font-size:11px}
+.idx{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.idx div{background:#0b1830;border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}
+.idx b{font-size:26px;display:block;font-variant-numeric:tabular-nums}.idx span{font-size:11px;color:var(--mute)}
+.c-bad{color:var(--bad)}.c-warn{color:var(--warn)}.c-ok{color:var(--ok)}
+#log{height:190px;overflow:auto;font-size:12px;line-height:1.45;background:#08111f;border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+#log p{margin:0 0 4px}#log .ok{color:var(--ok)}#log .bad{color:var(--bad)}#log .warn{color:var(--warn)}#log .info{color:var(--mute)}
+.modal{position:fixed;inset:0;background:rgba(3,8,16,.78);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
+.modal.show{display:flex}
+.modal .box{background:var(--panel);border:1px solid var(--accent);border-radius:12px;max-width:540px;width:100%;max-height:92vh;overflow:auto;padding:18px}
+.modal h3{margin:0 0 4px;font-size:18px}.modal .sub{color:var(--mute);font-size:12px;margin-bottom:10px}
+table.cert{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0 14px}
+table.cert td{border-bottom:1px solid var(--line);padding:6px 4px}table.cert td:last-child{text-align:right;font-weight:600}
+.ico{color:var(--ok)}
+kbd{background:#13294a;border:1px solid var(--line);border-radius:4px;padding:1px 6px;font-size:12px}
+.help li{margin-bottom:6px;font-size:13px}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1 id="appTitle">ErgoSokoban<small id="appSub"></small></h1>
+  <div class="row">
+    <span class="row" id="lvlButtons" role="group" aria-label="Selector de nivel"></span>
+    <button id="btnAudio" onclick="toggleAudio()" aria-pressed="false">🔊 Audio</button>
+    <button id="btnHelp" onclick="toggleHelp(true)">Guía Normativa / Controles</button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="left card">
+    <h2 id="lvlTitle" style="margin-bottom:8px"></h2>
+    <div class="stats">
+      <div class="stat"><b id="statMoves">0</b><span>Movimientos</span></div>
+      <div class="stat"><b id="statPushes">0</b><span>Empujes</span></div>
+      <div class="stat"><b id="statTime">00:00</b><span>Tiempo</span></div>
+      <div class="stat"><b id="statPlaced">0/0</b><span>Módulos ubicados</span></div>
+    </div>
+    <div class="canvaswrap"><canvas id="gameCanvas" aria-label="Plano técnico del área" tabindex="0"></canvas></div>
+    <div class="controls">
+      <div class="row">
+        <button id="btnUndo" onclick="undoMove()">↶ Deshacer (Z)</button>
+        <button id="btnReset" onclick="resetLevel()">⟲ Reiniciar (R)</button>
+      </div>
+      <div class="dpad" aria-label="Cruceta táctil">
+        <button class="u" data-dx="0" data-dy="-1" aria-label="Arriba">▲</button>
+        <button class="l" data-dx="-1" data-dy="0" aria-label="Izquierda">◀</button>
+        <button class="d" data-dx="0" data-dy="1" aria-label="Abajo">▼</button>
+        <button class="r" data-dx="1" data-dy="0" aria-label="Derecha">▶</button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="right card">
+    <h2>Telemetría ergonómica en vivo</h2>
+    <div class="row" style="justify-content:space-between"><span style="font-size:12px;color:var(--mute)">Cumplimiento ergonómico</span><span class="pct" id="pct">0%</span></div>
+    <div class="bar"><i id="pctBar"></i></div>
+    <div class="sem">
+      <div class="lamp" id="lampLight"><i></i><div><b id="lampLightT">Iluminación</b><small id="lampLightS"></small></div></div>
+      <div class="lamp" id="lampAisle"><i></i><div><b id="lampAisleT">Circulación</b><small id="lampAisleS"></small></div></div>
+      <div class="lamp" id="lampX"><i></i><div><b id="lampXT">Aislamiento X</b><small id="lampXS"></small></div></div>
+    </div>
+    <div class="idx">
+      <div><b id="rula" class="c-bad">6</b><span>RULA (meta 2)</span></div>
+      <div><b id="rosa" class="c-bad">7</b><span>ROSA (meta 2)</span></div>
+    </div>
+    <h2>Bitácora de auditoría</h2>
+    <div id="log" aria-live="polite"></div>
+  </aside>
+</main>
+
+<div class="modal" id="victoryModal" role="dialog" aria-modal="true" aria-labelledby="vTitle">
+  <div class="box">
+    <h3 id="vTitle">✔ Certificación de nivel</h3>
+    <div class="sub" id="vSub"></div>
+    <table class="cert" id="vTable"></table>
+    <div class="row" style="justify-content:flex-end">
+      <button onclick="closeVictory()">Seguir revisando el plano</button>
+      <button class="active" id="btnNext" onclick="nextLevel()">Siguiente nivel ▶</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="hTitle">
+  <div class="box">
+    <h3 id="hTitle">Guía normativa y controles</h3>
+    <div class="sub">Eres el Ingeniero de Métodos: acomoda el mobiliario empujándolo a su objetivo.</div>
+    <ul class="help">
+      <li><kbd>W A S D</kbd> / flechas: mover · <kbd>Z</kbd> deshacer · <kbd>R</kbd> reiniciar · también cruceta en pantalla y swipe sobre el plano.</li>
+      <li>Solo se empuja <b>un</b> módulo a la vez; no se puede jalar.</li>
+      <li><b>Iluminación (ISO 8995-1):</b> UGR ≤ <span class="cfgUGR"></span> y 500 lux cuando los puestos quedan perpendiculares al ventanal norte (columnas x = 1 y x = 5).</li>
+      <li><b>Circulación (ISO 9241-5):</b> pasillo central ≥ <span class="cfgPC"></span> mm (columnas 2–4) y principal ≥ <span class="cfgPP"></span> mm (columnas 7–8) sin módulos.</li>
+      <li><b>Aislamiento SLP (código X, ISO 11690-1):</b> ningún puesto adyacente al <span class="cfgX"></span> (celdas (8,7) y (8,8)); límite <span class="cfgDBA"></span> dBA.</li>
+      <li><b>RULA / ROSA:</b> mejoran de 6 / 7 a 2 / 2 a medida que se ubican los módulos.</li>
+    </ul>
+    <div class="row" style="justify-content:flex-end"><button class="active" onclick="toggleHelp(false)">Entendido</button></div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   CONFIG — Bloque de personalización (Sección 6 de la guía).
+   Caso 5: NOC/SOC de telecomunicaciones y energía (Ingeniería de Ciberseguridad).
+   ============================================================ */
+const CONFIG = {
+  empresa: "Centro NOC/SOC — Telecomunicaciones y Energía",          // [EDITAR] Nombre de tu empresa/área
+  area: "Sala de Operaciones de Ciberseguridad (SOC) e Infraestructura Cloud asistida por IA",
+  archivoNombre: "ergosokoban_noc_soc",
+  anchoMM: 9000,                 // [EDITAR] Ancho total en milímetros
+  altoMM: 6000,                  // [EDITAR] Alto total en milímetros
+  moduloMM: 600,                 // Cada celda equivale a un módulo de 600 × 600 mm
+  puestos: 5,                    // Consolas Sit-Stand (P1–P3 turnos A/B/C + P4 líder SOC + P5 respaldo IA)
+  superficiePorConsultorM2: 6.36,// [EDITAR] Área operativa útil / N° puestos
+  pasilloCentralMM: 2200,        // [EDITAR] Mínimo normativo >= 2000 mm
+  pasilloPrincipalMM: 1500,      // [EDITAR] Mínimo normativo >= 1500 mm
+  zonaXLabel: "CUARTO ELÉCTRICO / UPS / SERVIDORES CORE (AISLADO X)", // [EDITAR] Fuente de ruido/calor/riesgo
+  zonaXCorta: "Cuarto Eléctrico/UPS/Core",
+  sandboxLabel: "SALA DE CRISIS / VALIDACIÓN (SANDBOX)",
+  apoyoLabel: "DOC. / RUNBOOKS",
+  pausaLabel: "PAUSA ACTIVA 45/12/3",
+  ventanalLabel: "VENTANAL NORTE · SCREEN 3%",
+  limiteAcusticoDBA: 42,         // [EDITAR] <= 42 dBA (SOC/Datos) o <= 45 dBA
+  limiteUGR: 16,                 // [EDITAR] <= 16 (ISO 8995-1)
+  luxObjetivo: 500,
+  dbaAlerta: 48,                 // nivel que se proyecta al violar la Zona X
+  rulaInicial: 6, rulaMeta: 2,
+  rosaInicial: 7, rosaMeta: 2,
+  nasaTlx: { antes: 82, despues: 46 } // Resultado validado del caso (Estrategia de Diseño Dual P5–P95)
+};
+
+/* ---------- Terreno ---------- */
+const T_FLOOR = 0, T_WALL = 1, T_WINDOW = 2, T_GLASS = 3, T_ABSORB = 4,
+      T_RACK = 5, T_SANDBOX = 6, T_BREAK = 7, T_DOOR = 8, T_PILLAR = 9;
+const COLS = 15, ROWS = 10;
+const BASE_ROWS = [
+  "WVVVVVVVVWVVVWW",
+  "W........GSSSSW",
+  "W.....D..GSSSSW",
+  "W.....D..SSSSSW",
+  "W.....D..WWWWWW",
+  "W.....D..BBBBBW",
+  "W.....D..WWWWWW",
+  "W........XXXXXW",
+  "W........XXXXXW",
+  "WWWWWWWWAWWWWWW"
+];
+const CH2T = { '.':T_FLOOR, 'W':T_WALL, 'V':T_WINDOW, 'G':T_GLASS, 'D':T_ABSORB, 'X':T_RACK, 'S':T_SANDBOX, 'B':T_BREAK, 'A':T_DOOR };
+
+/* Objetivos del plano (coinciden con el mapa de coordenadas de la guía) */
+const TARGETS_DESK = [
+  { x:1, y:2, label:'P1' }, { x:1, y:4, label:'P2' }, { x:1, y:6, label:'P3' },
+  { x:5, y:2, label:'P4' }, { x:5, y:4, label:'P5' }
+];
+const TARGET_PRINTER = { x:5, y:6, type:'printer', label:'IM' };
+const TARGET_WATER   = { x:11, y:5, type:'water',  label:'PA' };
+
+/* Niveles — resolubles (verificados con solver BFS/A*; ver ficha técnica) */
+const LEVELS = [
+  { name:"Nivel 1 — Alineación Ergonómica Base",
+    desc:"Acomoda las 5 consolas P1–P5 perpendiculares al ventanal y deja el pasillo central despejado.",
+    player:{x:8,y:8}, desks:[[3,2],[3,3],[3,5],[4,4],[3,7]], printer:null, water:null, pillars:[] },
+  { name:"Nivel 2 — Integración Operativa",
+    desc:"Consolas + módulo de Documentación/Runbooks (IM) sin obstruir el acceso principal.",
+    player:{x:8,y:8}, desks:[[3,2],[2,3],[4,4],[3,5],[2,7]], printer:[7,7], water:null, pillars:[] },
+  { name:"Nivel 3 — Optimización Integral SLP",
+    desc:"Cajas de cableado temporales (obstáculos) + módulo de Pausa Activa/Hidratación sin invadir la Zona X.",
+    player:{x:8,y:8}, desks:[[2,2],[4,3],[3,4],[4,6],[2,7]], printer:[3,7], water:[8,3], pillars:[[3,3],[2,5]] }
+];
+
+/* ---------- Estado ---------- */
+let mapGrid = [], boxes = [], player = {x:0,y:0}, targets = [];
+let movesCount = 0, pushesCount = 0, historyStack = [];
+let currentLevel = 0, completed = [false,false,false];
+let startTime = null, endTime = null, timerId = null, won = false;
+let audioOn = true, audioCtx = null, lastAlertX = false, prevValid = 0;
+let tileSize = 40, dpr = 1, padL = 64, padT = 50, padR = 18, padB = 70;
+let flash = null; // { x, y, t } retroalimentación visual de empuje bloqueado
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+/* ---------- Mapa ---------- */
+function createBaseMap(includeObstacles, pillars) {
+  const g = BASE_ROWS.map(r => Array.from(r).map(ch => CH2T[ch]));
+  if (includeObstacles) (pillars || []).forEach(([x,y]) => { g[y][x] = T_PILLAR; });
+  return g;
+}
+const inB = (x,y) => x>=0 && y>=0 && x<COLS && y<ROWS;
+function terrainAt(x,y){ return inB(x,y) ? mapGrid[y][x] : T_WALL; }
+function playerWalkable(t){ return t===T_FLOOR || t===T_SANDBOX || t===T_BREAK || t===T_DOOR; }
+function boxWalkable(t){ return t===T_FLOOR || t===T_BREAK; }
+function isSolid(x,y){ return !playerWalkable(terrainAt(x,y)); }
+function boxAt(x,y){ return boxes.find(b => b.x===x && b.y===y); }
+function isBoxOnValidTarget(b){ return targets.some(t => t.x===b.x && t.y===b.y && t.type===b.type); }
+function isAdjacentToRackX(x,y){ return (x===8 && (y===7 || y===8)); }
+
+/* ---------- Niveles ---------- */
+function loadLevel(i){
+  currentLevel = i; const L = LEVELS[i];
+  mapGrid = createBaseMap(i === 2, L.pillars);
+  player = { x:L.player.x, y:L.player.y, dx:L.player.x, dy:L.player.y };
+  boxes = L.desks.map(([x,y],k) => ({ x, y, type:'desk', label:'P'+(k+1), dx:x, dy:y }));
+  targets = TARGETS_DESK.map(t => ({ ...t, type:'desk' }));
+  if (L.printer){ boxes.push({ x:L.printer[0], y:L.printer[1], type:'printer', label:'IM', dx:L.printer[0], dy:L.printer[1] }); targets.push({ ...TARGET_PRINTER }); }
+  if (L.water){ boxes.push({ x:L.water[0], y:L.water[1], type:'water', label:'PA', dx:L.water[0], dy:L.water[1] }); targets.push({ ...TARGET_WATER }); }
+  movesCount = 0; pushesCount = 0; historyStack = []; won = false;
+  startTime = null; endTime = null; lastAlertX = false; flash = null;
+  clearInterval(timerId); timerId = setInterval(updateTimer, 500);
+  document.getElementById('lvlTitle').textContent = L.name + ' · ' + L.desc;
+  document.querySelectorAll('#lvlButtons button').forEach((b,k) => b.classList.toggle('active', k===i));
+  document.getElementById('log').innerHTML = '';
+  addLog('Cargado: ' + L.name + '. ' + L.desc, 'info');
+  prevValid = 0; resizeCanvas(); updateHUD(true);
+}
+function resetLevel(){ loadLevel(currentLevel); addLog('Nivel reiniciado (R).', 'info'); }
+
+/* ---------- Movimiento ---------- */
+function saveHistory(){
+  historyStack.push({
+    player: { x:player.x, y:player.y },
+    boxes: boxes.map(b => ({ ...b })),     // clon profundo (no por referencia)
+    movesCount, pushesCount
+  });
+}
+function tryMove(dx, dy){
+  if (won) return false;
+  ensureAudio();
+  const nx = player.x + dx, ny = player.y + dy;
+  if (isSolid(nx, ny)){ flash = { x:nx, y:ny, t:performance.now() }; return false; }
+  const b = boxAt(nx, ny);
+  let pushed = false;
+  if (b){
+    const bx = nx + dx, by = ny + dy;
+    if (!inB(bx,by) || !boxWalkable(terrainAt(bx,by)) || boxAt(bx,by)){
+      flash = { x:bx, y:by, t:performance.now() };
+      addLog('No se puede empujar ' + b.label + ': celda destino ocupada o muro (se mueve 1 módulo a la vez).', 'warn');
+      return false;
+    }
+    saveHistory();
+    b.x = bx; b.y = by; pushed = true; pushesCount++;
+  } else saveHistory();
+  player.x = nx; player.y = ny; movesCount++;
+  if (!startTime) startTime = Date.now();
+  playSound(pushed ? 'push' : 'step');
+  updateHUD(false, pushed ? boxAt(nx+dx, ny+dy) : null);
+  checkVictory();
+  return true;
+}
+function undoMove(){
+  if (!historyStack.length || won){ return; }
+  const h = historyStack.pop();
+  player.x = h.player.x; player.y = h.player.y;
+  boxes = h.boxes.map(b => ({ ...b, dx:b.dx, dy:b.dy }));
+  movesCount = h.movesCount; pushesCount = h.pushesCount;
+  playSound('step'); addLog('Deshacer (Z): estado anterior restaurado.', 'info');
+  updateHUD(false);
+}
+
+/* ---------- Telemetría ergonómica ---------- */
+function evaluateErgonomics(){
+  const desks = boxes.filter(b => b.type === 'desk');
+  const validCount = boxes.filter(isBoxOnValidTarget).length;
+  const totalTargets = boxes.length;
+  const ratio = totalTargets ? validCount / totalTargets : 0;
+  const lightOk = desks.length > 0 && desks.every(isBoxOnValidTarget);
+  const aisleBlocked = boxes.some(b => b.y >= 1 && b.y <= 8 && ((b.x >= 2 && b.x <= 4) || (b.x >= 7 && b.x <= 8)));
+  const alertX = desks.some(b => isAdjacentToRackX(b.x, b.y));
+  const rula = Math.max(CONFIG.rulaMeta, Math.round(CONFIG.rulaInicial - ratio * (CONFIG.rulaInicial - CONFIG.rulaMeta)));
+  const rosa = Math.max(CONFIG.rosaMeta, Math.round(CONFIG.rosaInicial - ratio * (CONFIG.rosaInicial - CONFIG.rosaMeta)));
+  let pct = Math.round(ratio * 70 + (lightOk ? 10 : 0) + (!aisleBlocked ? 10 : 0) + (!alertX ? 10 : 0));
+  if (alertX) pct = Math.min(pct, 85);
+  return { validCount, totalTargets, ratio, lightOk, aisleBlocked, alertX, rula, rosa, pct };
+}
+function setLamp(id, cls, title, sub){
+  const el = document.getElementById(id); el.className = 'lamp ' + cls;
+  document.getElementById(id + 'T').textContent = title; document.getElementById(id + 'S').textContent = sub;
+}
+function updateHUD(initial, pushedBox){
+  const e = evaluateErgonomics();
+  document.getElementById('statMoves').textContent = movesCount;
+  document.getElementById('statPushes').textContent = pushesCount;
+  document.getElementById('statPlaced').textContent = e.validCount + '/' + e.totalTargets;
+  document.getElementById('pct').textContent = e.pct + '%';
+  document.getElementById('pctBar').style.width = e.pct + '%';
+  document.getElementById('pctBar').style.backgroundSize = (100 / Math.max(e.pct,1) * 100) + '% 100%';
+  if (e.lightOk) setLamp('lampLight','ok','Iluminación OK · UGR ≤ ' + CONFIG.limiteUGR,'ISO 8995-1 · ' + CONFIG.luxObjetivo + ' lux · puestos ⟂ ventanal');
+  else setLamp('lampLight','bad','Deslumbramiento · UGR > ' + CONFIG.limiteUGR,'Faltan puestos por alinear ⟂ al ventanal norte');
+  if (!e.aisleBlocked) setLamp('lampAisle','ok','Circulación DESPEJADA','Central ≥ ' + CONFIG.pasilloCentralMM + ' mm · Principal ≥ ' + CONFIG.pasilloPrincipalMM + ' mm');
+  else setLamp('lampAisle','warn','Circulación OBSTRUIDA','Hay módulos en pasillo central (x 2–4) o principal (x 7–8)');
+  if (e.alertX) setLamp('lampX','bad','ALERTA X · ' + CONFIG.dbaAlerta + ' dBA > ' + CONFIG.limiteAcusticoDBA,'Puesto adyacente a ' + CONFIG.zonaXCorta);
+  else setLamp('lampX','ok','Aislamiento X OK · ≤ ' + CONFIG.limiteAcusticoDBA + ' dBA','ISO 11690-1 · sin puestos junto a ' + CONFIG.zonaXCorta);
+  const rE = document.getElementById('rula'), sE = document.getElementById('rosa');
+  rE.textContent = e.rula; sE.textContent = e.rosa;
+  [[rE,e.rula,CONFIG.rulaMeta],[sE,e.rosa,CONFIG.rosaMeta]].forEach(([el,v,m]) => { el.className = v <= m ? 'c-ok' : (v <= m + 2 ? 'c-warn' : 'c-bad'); });
+  if (!initial){
+    if (e.alertX && !lastAlertX){ playSound('warn'); addLog('⚠ ALERTA X (SLP): puesto en celda adyacente a ' + CONFIG.zonaXCorta + '. Ruido proyectado ' + CONFIG.dbaAlerta + ' dBA > ' + CONFIG.limiteAcusticoDBA + ' dBA y carga térmica. Reubicar.', 'bad'); }
+    if (!e.alertX && lastAlertX) addLog('Zona X liberada: nivel acústico vuelve a ≤ ' + CONFIG.limiteAcusticoDBA + ' dBA.', 'ok');
+    if (e.validCount > prevValid){
+      playSound('snap');
+      const t = boxes.filter(isBoxOnValidTarget);
+      const nb = t.find(b => pushedBox && b === pushedBox) || t[t.length-1];
+      addLog('✔ ' + (nb ? nb.label : 'Módulo') + ' encajado en su objetivo (' + e.validCount + '/' + e.totalTargets + '). RULA ' + e.rula + ' · ROSA ' + e.rosa + '.', 'ok');
+    } else if (e.validCount < prevValid) addLog('Un módulo salió de su objetivo (' + e.validCount + '/' + e.totalTargets + ').', 'warn');
+    if (e.lightOk && !prevLight) addLog('Iluminación ISO 8995-1: puestos perpendiculares al ventanal → UGR ≤ ' + CONFIG.limiteUGR + '.', 'ok');
+    if (!e.aisleBlocked && !prevAisle) addLog('Circulación: pasillos libres (central ' + CONFIG.pasilloCentralMM + ' mm, principal ' + CONFIG.pasilloPrincipalMM + ' mm).', 'ok');
+  }
+  lastAlertX = e.alertX; prevValid = e.validCount; prevLight = e.lightOk; prevAisle = !e.aisleBlocked;
+  return e;
+}
+let prevLight = false, prevAisle = false;
+
+function addLog(msg, kind){
+  const box = document.getElementById('log'); const p = document.createElement('p');
+  p.className = kind || 'info'; p.textContent = msg; box.appendChild(p); box.scrollTop = box.scrollHeight;
+}
+function fmtTime(ms){ const s = Math.floor(ms/1000); return String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0'); }
+function updateTimer(){
+  const el = document.getElementById('statTime');
+  el.textContent = startTime ? fmtTime((endTime || Date.now()) - startTime) : '00:00';
+}
+
+/* ---------- Victoria ---------- */
+function checkVictory(){
+  if (won || !boxes.every(isBoxOnValidTarget)) return;
+  won = true; endTime = Date.now(); updateTimer(); completed[currentLevel] = true;
+  document.querySelectorAll('#lvlButtons button').forEach((b,k) => b.classList.toggle('done', completed[k]));
+  playSound('win');
+  const e = evaluateErgonomics();
+  const area = (CONFIG.anchoMM * CONFIG.altoMM / 1e6).toFixed(2);
+  const rows = [
+    ['Nivel', LEVELS[currentLevel].name.split(' — ')[0]],
+    ['Superficie del área', area + ' m² (' + CONFIG.anchoMM + ' × ' + CONFIG.altoMM + ' mm)'],
+    ['Superficie por consultor', CONFIG.superficiePorConsultorM2.toFixed(2) + ' m²/consultor'],
+    ['Índices posturales', 'RULA ' + e.rula + ' / ROSA ' + e.rosa],
+    ['Iluminación', 'UGR ≤ ' + CONFIG.limiteUGR + ' · ' + CONFIG.luxObjetivo + ' lux'],
+    ['Nivel acústico', '≤ ' + CONFIG.limiteAcusticoDBA + ' dBA'],
+    ['Circulación', 'Central ' + CONFIG.pasilloCentralMM + ' mm · Principal ' + CONFIG.pasilloPrincipalMM + ' mm'],
+    ['Fatiga cognitiva (NASA-TLX proyectada)', CONFIG.nasaTlx.antes + ' → ' + CONFIG.nasaTlx.despues + ' / 100'],
+    ['Movimientos', movesCount], ['Empujes', pushesCount], ['Tiempo', fmtTime(endTime - startTime)]
+  ];
+  document.getElementById('vTable').innerHTML = rows.map(r => '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('');
+  document.getElementById('vTitle').textContent = '✔ Nivel ' + (currentLevel+1) + ' certificado';
+  document.getElementById('vSub').textContent = CONFIG.empresa + ' · Auditoría ergonómica SLP';
+  const last = currentLevel === LEVELS.length - 1;
+  document.getElementById('btnNext').textContent = last ? 'Volver al Nivel 1' : 'Siguiente nivel ▶';
+  addLog('★ Nivel ' + (currentLevel+1) + ' certificado en ' + movesCount + ' movimientos.', 'ok');
+  document.getElementById('victoryModal').classList.add('show');
+}
+function closeVictory(){ document.getElementById('victoryModal').classList.remove('show'); }
+function nextLevel(){ closeVictory(); loadLevel((currentLevel + 1) % LEVELS.length); }
+function toggleHelp(show){ document.getElementById('helpModal').classList.toggle('show', !!show); }
+
+/* ---------- Audio procedural (Web Audio API, lazy init) ---------- */
+function ensureAudio(){
+  if (audioCtx || !audioOn) return;
+  try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); } catch (err) { audioCtx = null; }
+}
+function tone(freq, t0, dur, type, vol){
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol || 0.08, t0 + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(audioCtx.destination); o.start(t0); o.stop(t0 + dur + 0.02);
+}
+function playSound(type){
+  if (!audioOn) return;
+  try {
+    ensureAudio(); if (!audioCtx) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const t = audioCtx.currentTime;
+    if (type === 'step') tone(220, t, 0.05, 'triangle', 0.04);
+    else if (type === 'push'){ tone(110, t, 0.14, 'sawtooth', 0.06); tone(82, t + 0.03, 0.12, 'square', 0.03); }
+    else if (type === 'snap'){ [523.25, 659.25, 783.99].forEach((f,i) => tone(f, t + i*0.04, 0.25, 'sine', 0.07)); }
+    else if (type === 'warn'){ tone(300, t, 0.18, 'square', 0.07); tone(220, t + 0.2, 0.25, 'square', 0.07); }
+    else if (type === 'win'){ [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].forEach((f,i) => tone(f, t + i*0.13, 0.28, 'triangle', 0.09)); }
+  } catch (err) { /* el audio nunca debe romper el juego */ }
+}
+function toggleAudio(){
+  audioOn = !audioOn; const b = document.getElementById('btnAudio');
+  b.textContent = audioOn ? '🔊 Audio' : '🔇 Silencio'; b.setAttribute('aria-pressed', String(!audioOn));
+  if (audioOn) { ensureAudio(); playSound('step'); }
+}
+
+/* ---------- Render (Canvas HiDPI) ---------- */
+function resizeCanvas(){
+  dpr = window.devicePixelRatio || 1;
+  const W = Math.max(280, canvas.parentElement.clientWidth);
+  padL = Math.round(Math.max(44, W * 0.075)); padR = 14; padT = 44; padB = 64;
+  tileSize = Math.max(18, Math.floor((W - padL - padR) / COLS));
+  const H = padT + tileSize * ROWS + padB;
+  canvas.style.height = H + 'px';
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  canvas._W = W; canvas._H = H;
+}
+window.addEventListener('resize', resizeCanvas);
+const gx = x => padL + x * tileSize, gy = y => padT + y * tileSize;
+const fs = k => Math.max(8, Math.floor(tileSize * k));
+
+function drawDimensions(){
+  const s = tileSize, c = '#7fb8ff'; ctx.save(); ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = 1;
+  ctx.font = fs(0.24) + 'px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const yTop = padT - 18, x0 = gx(0), x1 = gx(COLS);
+  ctx.beginPath(); ctx.moveTo(x0, yTop); ctx.lineTo(x1, yTop);
+  [x0, x1].forEach(x => { ctx.moveTo(x, yTop - 6); ctx.lineTo(x, padT - 2); });
+  ctx.stroke();
+  ctx.fillStyle = '#0a1423'; const tw = ctx.measureText(CONFIG.anchoMM + ' mm').width + 10; ctx.fillRect((x0+x1)/2 - tw/2, yTop - 8, tw, 16);
+  ctx.fillStyle = c; ctx.fillText(CONFIG.anchoMM + ' mm', (x0 + x1) / 2, yTop);
+  const xl = padL - 18, y0 = gy(0), y1 = gy(ROWS);
+  ctx.beginPath(); ctx.moveTo(xl, y0); ctx.lineTo(xl, y1);
+  [y0, y1].forEach(y => { ctx.moveTo(xl - 6, y); ctx.lineTo(padL - 2, y); });
+  ctx.stroke();
+  ctx.save(); ctx.translate(xl, (y0 + y1) / 2); ctx.rotate(-Math.PI / 2);
+  ctx.fillStyle = '#0a1423'; const th = ctx.measureText(CONFIG.altoMM + ' mm').width + 10; ctx.fillRect(-th/2, -8, th, 16);
+  ctx.fillStyle = c; ctx.fillText(CONFIG.altoMM + ' mm', 0, 0); ctx.restore();
+  // marcas modulares de 600 mm
+  ctx.strokeStyle = 'rgba(127,184,255,.45)';
+  for (let i = 1; i < COLS; i++){ ctx.beginPath(); ctx.moveTo(gx(i), yTop - 2); ctx.lineTo(gx(i), yTop + 2); ctx.stroke(); }
+  for (let j = 1; j < ROWS; j++){ ctx.beginPath(); ctx.moveTo(xl - 2, gy(j)); ctx.lineTo(xl + 2, gy(j)); ctx.stroke(); }
+  // flecha Norte
+  const nx = x1 - s * 0.55, ny = padT - 20; ctx.fillStyle = '#ffd166'; ctx.strokeStyle = '#ffd166';
+  ctx.beginPath(); ctx.moveTo(nx, ny - 9); ctx.lineTo(nx - 5, ny + 5); ctx.lineTo(nx + 5, ny + 5); ctx.closePath(); ctx.fill();
+  ctx.font = 'bold ' + fs(0.26) + 'px system-ui'; ctx.fillText('N', nx - 14, ny - 2);
+  ctx.restore();
+}
+function drawTitleBlock(){
+  const W = canvas._W, y = padT + tileSize * ROWS + 10, x = padL, w = tileSize * COLS, h = padB - 18;
+  ctx.save(); ctx.strokeStyle = '#4a78b8'; ctx.lineWidth = 1; ctx.strokeRect(x, y, w, h);
+  ctx.beginPath(); ctx.moveTo(x + w * 0.62, y); ctx.lineTo(x + w * 0.62, y + h); ctx.moveTo(x, y + h / 2); ctx.lineTo(x + w, y + h / 2); ctx.stroke();
+  ctx.fillStyle = '#a9c6f0'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.font = fs(0.22) + 'px ui-monospace,Menlo,monospace';
+  const clip = (t, mw) => { while (ctx.measureText(t).width > mw && t.length > 4) t = t.slice(0, -2); return t; };
+  ctx.fillText(clip('PLANO: ' + CONFIG.empresa.toUpperCase(), w * 0.6), x + 6, y + h * 0.25);
+  ctx.fillText(clip('ÁREA: ' + (CONFIG.anchoMM * CONFIG.altoMM / 1e6).toFixed(2) + ' m² · ' + CONFIG.anchoMM + '×' + CONFIG.altoMM + ' mm · MÓDULO ' + CONFIG.moduloMM + ' mm', w * 0.6), x + 6, y + h * 0.75);
+  ctx.fillText(clip('SLP MUTHER · ISO 9241-5 · 8995-1', w * 0.36), x + w * 0.62 + 6, y + h * 0.25);
+  ctx.fillText(clip('NIVEL ' + (currentLevel + 1) + '/3 · ESC. 1:' + Math.round(CONFIG.moduloMM / (tileSize * 0.2646)), w * 0.36), x + w * 0.62 + 6, y + h * 0.75);
+  ctx.restore();
+}
+function drawTile(x, y, t){
+  const s = tileSize, px = gx(x), py = gy(y);
+  if (t === T_FLOOR || t === T_SANDBOX || t === T_BREAK || t === T_DOOR){
+    ctx.fillStyle = t === T_SANDBOX ? 'rgba(79,195,247,.13)' : t === T_BREAK ? 'rgba(46,204,113,.14)' : 'rgba(255,255,255,.025)';
+    ctx.fillRect(px, py, s, s);
+    ctx.strokeStyle = 'rgba(100,150,220,.18)'; ctx.lineWidth = 1; ctx.strokeRect(px + .5, py + .5, s - 1, s - 1);
+    if (t === T_DOOR){
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(px, py + s); ctx.lineTo(px, py);
+      ctx.arc(px, py + s, s, -Math.PI / 2, 0); ctx.stroke();
+    }
+    return;
+  }
+  ctx.save(); ctx.beginPath(); ctx.rect(px, py, s, s); ctx.clip();
+  if (t === T_WALL){
+    ctx.fillStyle = '#16294a'; ctx.fillRect(px, py, s, s); ctx.strokeStyle = 'rgba(127,184,255,.35)'; ctx.lineWidth = 1;
+    for (let k = -s; k < s * 2; k += s / 3.5){ ctx.beginPath(); ctx.moveTo(px + k, py + s); ctx.lineTo(px + k + s, py); ctx.stroke(); }
+  } else if (t === T_WINDOW){
+    ctx.fillStyle = '#12365e'; ctx.fillRect(px, py, s, s); ctx.fillStyle = 'rgba(255,225,130,.22)'; ctx.fillRect(px, py + s * 0.55, s, s * 0.45);
+    ctx.strokeStyle = 'rgba(255,225,130,.45)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(px, py + s * .5); ctx.lineTo(px + s, py + s * .5); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,225,130,.2)'; for (let k = 0; k < 3; k++){ ctx.beginPath(); ctx.moveTo(px + s * (.2 + k * .3), py + s * .55); ctx.lineTo(px + s * (.1 + k * .3), py + s * 1.05); ctx.stroke(); }
+  } else if (t === T_GLASS){
+    ctx.fillStyle = 'rgba(79,195,247,.2)'; ctx.fillRect(px + s * .4, py, s * .2, s); ctx.strokeStyle = '#7fd8ff'; ctx.lineWidth = 1.5; ctx.strokeRect(px + s * .4, py, s * .2, s);
+  } else if (t === T_ABSORB){
+    ctx.fillStyle = '#243a28'; ctx.fillRect(px + s * .3, py, s * .4, s); ctx.strokeStyle = '#8bd17c'; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.2; ctx.strokeRect(px + s * .3, py + .5, s * .4, s - 1); ctx.setLineDash([]);
+  } else if (t === T_RACK){
+    ctx.fillStyle = 'rgba(255,77,79,.14)'; ctx.fillRect(px, py, s, s); ctx.strokeStyle = 'rgba(255,77,79,.65)'; ctx.lineWidth = 1;
+    for (let k = -s; k < s * 2; k += s / 3){ ctx.beginPath(); ctx.moveTo(px + k, py + s); ctx.lineTo(px + k + s, py); ctx.stroke(); }
+  } else if (t === T_PILLAR){
+    ctx.fillStyle = 'rgba(255,255,255,.025)'; ctx.fillRect(px, py, s, s);
+    ctx.fillStyle = '#6b4f1d'; ctx.fillRect(px + s * .12, py + s * .12, s * .76, s * .76); ctx.strokeStyle = '#ffb703'; ctx.lineWidth = 1.5; ctx.strokeRect(px + s * .12, py + s * .12, s * .76, s * .76);
+    ctx.beginPath(); ctx.moveTo(px + s * .12, py + s * .12); ctx.lineTo(px + s * .88, py + s * .88); ctx.moveTo(px + s * .88, py + s * .12); ctx.lineTo(px + s * .12, py + s * .88); ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawLabels(){
+  const s = tileSize; ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '600 ' + fs(0.21) + 'px system-ui';
+  ctx.fillStyle = 'rgba(255,225,130,.85)'; ctx.fillText(CONFIG.ventanalLabel, gx(4.5), gy(0.5));
+  ctx.fillStyle = 'rgba(160,225,255,.9)'; wrapText(CONFIG.sandboxLabel, gx(11.5), gy(2), s * 3.6, fs(0.26));
+  ctx.fillStyle = 'rgba(120,235,160,.95)'; ctx.fillText(CONFIG.pausaLabel, gx(10.4), gy(5.5) - s * .34 + s * .0);
+  ctx.fillStyle = 'rgba(255,120,120,.95)'; ctx.font = '700 ' + fs(0.2) + 'px system-ui';
+  wrapText(CONFIG.zonaXLabel, gx(11.5), gy(7.5) , s * 4.6, fs(0.24));
+  ctx.fillStyle = '#ffd166'; ctx.font = '600 ' + fs(0.19) + 'px system-ui'; ctx.fillText('ACCESO', gx(8.5), gy(9.5));
+  if (s < 34){ ctx.restore(); return; }
+  ctx.fillStyle = 'rgba(180,205,245,.35)'; ctx.font = '600 ' + fs(0.21) + 'px system-ui';
+  ctx.save(); ctx.translate(gx(3.5), gy(4.5)); ctx.rotate(-Math.PI / 2); ctx.fillText('PASILLO CENTRAL ' + CONFIG.pasilloCentralMM + ' mm', 0, 0); ctx.restore();
+  ctx.save(); ctx.translate(gx(8.0), gy(4.5)); ctx.rotate(-Math.PI / 2); ctx.fillText('PASILLO PRINCIPAL ' + CONFIG.pasilloPrincipalMM + ' mm', 0, 0); ctx.restore();
+  ctx.fillStyle = 'rgba(140,255,170,.6)'; ctx.font = '600 ' + fs(0.17) + 'px system-ui';
+  ctx.save(); ctx.translate(gx(6.5), gy(4.0)); ctx.rotate(-Math.PI / 2); ctx.fillText('MAMPARA FONOABSORBENTE NRC ≥ 0.85', 0, 0); ctx.restore();
+  ctx.restore();
+}
+function wrapText(text, cx, cy, maxW, lh){
+  const words = text.split(' '), lines = []; let cur = '';
+  words.forEach(w => { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW && cur){ lines.push(cur); cur = w; } else cur = t; });
+  lines.push(cur); const y0 = cy - (lines.length - 1) * lh / 2; lines.forEach((l, i) => ctx.fillText(l, cx, y0 + i * lh));
+}
+function drawTargets(){
+  const s = tileSize; ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  targets.forEach(t => {
+    const ok = boxes.some(b => b.x === t.x && b.y === t.y && b.type === t.type), px = gx(t.x), py = gy(t.y);
+    ctx.fillStyle = ok ? 'rgba(46,204,113,.28)' : 'rgba(255,209,102,.10)'; ctx.fillRect(px + 2, py + 2, s - 4, s - 4);
+    ctx.strokeStyle = ok ? '#2ecc71' : '#ffd166'; ctx.lineWidth = ok ? 2 : 1.4; ctx.setLineDash(ok ? [] : [5, 4]); ctx.strokeRect(px + 2.5, py + 2.5, s - 5, s - 5); ctx.setLineDash([]);
+    if (!ok){ ctx.fillStyle = 'rgba(255,209,102,.8)'; ctx.font = '700 ' + fs(0.22) + 'px system-ui'; ctx.fillText(t.label, px + s / 2, py + s / 2); }
+  });
+  ctx.restore();
+}
+function drawBox(b){
+  const s = tileSize, px = gx(b.dx), py = gy(b.dy), ok = isBoxOnValidTarget(b);
+  ctx.save();
+  const x = px + s * .08, y = py + s * .08, w = s * .84, h = s * .84;
+  ctx.fillStyle = ok ? 'rgba(46,204,113,.22)' : 'rgba(10,20,35,.9)'; ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = ok ? '#2ecc71' : '#9ec5ff'; ctx.lineWidth = ok ? 2.2 : 1.6; ctx.strokeRect(x, y, w, h);
+  ctx.lineWidth = 1.3; ctx.strokeStyle = ok ? '#7cf0ac' : '#cfe3ff'; ctx.fillStyle = ok ? '#7cf0ac' : '#cfe3ff';
+  if (b.type === 'desk'){
+    ctx.strokeRect(x + w * .1, y + h * .12, w * .8, h * .38);                       // tablero 1600×800
+    ctx.beginPath(); ctx.arc(px + s * .5, y + h * .05 + h * .42, w * .32, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke(); // arco de monitores
+    ctx.fillRect(x + w * .2, y + h * .2, w * .18, h * .05); ctx.fillRect(x + w * .62, y + h * .2, w * .18, h * .05);        // doble monitor
+    ctx.beginPath(); ctx.arc(px + s * .5, y + h * .74, w * .13, 0, Math.PI * 2); ctx.stroke();                              // silla
+    ctx.font = '700 ' + fs(0.2) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(b.label, px + s * .5, y + h * .4);
+  } else if (b.type === 'printer'){
+    ctx.strokeRect(x + w * .15, y + h * .3, w * .7, h * .4); ctx.strokeRect(x + w * .28, y + h * .15, w * .44, h * .2); ctx.strokeRect(x + w * .28, y + h * .62, w * .44, h * .2);
+    ctx.font = '700 ' + fs(0.2) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('IM', px + s * .5, y + h * .5);
+  } else if (b.type === 'water'){
+    ctx.beginPath(); ctx.arc(px + s * .5, y + h * .32, w * .2, 0, Math.PI * 2); ctx.stroke(); ctx.strokeRect(x + w * .3, y + h * .52, w * .4, h * .34);
+    ctx.font = '700 ' + fs(0.2) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('PA', px + s * .5, y + h * .7);
+  }
+  ctx.restore();
+}
+function drawPlayer(){
+  const s = tileSize, cx = gx(player.dx) + s / 2, cy = gy(player.dy) + s / 2, r = s * .27;
+  ctx.save(); ctx.fillStyle = '#ff8a3d'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(cx, cy - r * .1, r * .6, Math.PI, 0); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = '700 ' + fs(0.17) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('IM', cx, cy + r * .45);
+  ctx.restore();
+}
+function draw(){
+  const W = canvas._W, H = canvas._H; if (!W) return;
+  ctx.clearRect(0, 0, W, H); ctx.fillStyle = '#08111f'; ctx.fillRect(0, 0, W, H);
+  // animación suave
+  const k = 0.35, mv = o => { o.dx += (o.x - o.dx) * k; o.dy += (o.y - o.dy) * k; if (Math.abs(o.x - o.dx) < .01) o.dx = o.x; if (Math.abs(o.y - o.dy) < .01) o.dy = o.y; };
+  mv(player); boxes.forEach(mv);
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) drawTile(x, y, mapGrid[y][x]);
+  drawLabels(); drawTargets(); boxes.forEach(drawBox); drawPlayer(); drawDimensions(); drawTitleBlock();
+  if (flash){
+    const a = 1 - (performance.now() - flash.t) / 350;
+    if (a > 0 && inB(flash.x, flash.y)){ ctx.fillStyle = 'rgba(255,77,79,' + (a * .55) + ')'; ctx.fillRect(gx(flash.x), gy(flash.y), tileSize, tileSize); } else flash = null;
+  }
+  const e = evaluateErgonomics();
+  if (e.alertX){ // resaltado de la Zona X
+    ctx.strokeStyle = 'rgba(255,77,79,' + (0.5 + 0.5 * Math.sin(performance.now() / 150)) + ')'; ctx.lineWidth = 3; ctx.strokeRect(gx(8) + 2, gy(7) + 2, tileSize - 4, tileSize * 2 - 4);
+  }
+}
+function loop(){ draw(); requestAnimationFrame(loop); }
+
+/* ---------- Entradas ---------- */
+window.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase(); if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (document.getElementById('helpModal').classList.contains('show') && k === 'escape') return toggleHelp(false);
+  const map = { arrowup:[0,-1], w:[0,-1], arrowdown:[0,1], s:[0,1], arrowleft:[-1,0], a:[-1,0], arrowright:[1,0], d:[1,0] };
+  if (map[k]){ e.preventDefault(); if (!document.querySelector('.modal.show')) tryMove(map[k][0], map[k][1]); }
+  else if (k === 'z'){ e.preventDefault(); undoMove(); }
+  else if (k === 'r'){ e.preventDefault(); closeVictory(); resetLevel(); }
+});
+document.querySelectorAll('.dpad button').forEach(b => b.addEventListener('click', () => tryMove(+b.dataset.dx, +b.dataset.dy)));
+let tx0 = 0, ty0 = 0;
+canvas.addEventListener('touchstart', e => { const t = e.changedTouches[0]; tx0 = t.clientX; ty0 = t.clientY; }, { passive: true });
+canvas.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+canvas.addEventListener('touchend', e => {
+  const t = e.changedTouches[0], dx = t.clientX - tx0, dy = t.clientY - ty0;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+  if (Math.abs(dx) > Math.abs(dy)) tryMove(dx > 0 ? 1 : -1, 0); else tryMove(0, dy > 0 ? 1 : -1);
+}, { passive: true });
+
+/* ---------- Inicio ---------- */
+function init(){
+  document.title = 'ErgoSokoban · ' + CONFIG.empresa;
+  document.getElementById('appTitle').firstChild.textContent = 'ErgoSokoban — ' + CONFIG.empresa;
+  document.getElementById('appSub').textContent = CONFIG.area;
+  const lb = document.getElementById('lvlButtons');
+  LEVELS.forEach((L, i) => { const b = document.createElement('button'); b.textContent = 'Nivel ' + (i + 1); b.onclick = () => { closeVictory(); loadLevel(i); }; lb.appendChild(b); });
+  document.querySelectorAll('.cfgUGR').forEach(e => e.textContent = CONFIG.limiteUGR);
+  document.querySelectorAll('.cfgPC').forEach(e => e.textContent = CONFIG.pasilloCentralMM);
+  document.querySelectorAll('.cfgPP').forEach(e => e.textContent = CONFIG.pasilloPrincipalMM);
+  document.querySelectorAll('.cfgX').forEach(e => e.textContent = CONFIG.zonaXCorta);
+  document.querySelectorAll('.cfgDBA').forEach(e => e.textContent = CONFIG.limiteAcusticoDBA);
+  loadLevel(0); requestAnimationFrame(loop);
+}
+init();
+</script>
+</body>
+</html>
